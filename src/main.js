@@ -781,6 +781,53 @@ async function checkInitialOpenedFile() {
 
 checkInitialOpenedFile();
 
+// Android APK: WhatsApp / Dosyalar "Birlikte Aç" & "Paylaş" ile gelen dosyayı doğrudan aç
+let nativeFileLoading = false;
+async function checkNativeIncomingFile() {
+  const nativeBridge = window.NanoMetalNative;
+  if (!nativeBridge || nativeFileLoading) return;
+  if (!nativeBridge.hasPendingFile()) return;
+
+  nativeFileLoading = true;
+  try {
+    const fileName = nativeBridge.getPendingFileName() || 'model.ifc';
+    const totalSize = Number(nativeBridge.getPendingFileSize()) || 0;
+    if (totalSize <= 0) {
+      nativeBridge.clearPendingFile();
+      return;
+    }
+
+    setLoading(true, `${fileName} açılıyor...`, 'Dosya uygulamaya aktarılıyor...');
+    const bytes = new Uint8Array(totalSize);
+    const CHUNK_SIZE = 2 * 1024 * 1024;
+    let offset = 0;
+
+    while (offset < totalSize) {
+      const len = Math.min(CHUNK_SIZE, totalSize - offset);
+      const b64 = nativeBridge.readPendingFileChunk(offset, len);
+      if (!b64) break;
+      const bin = atob(b64);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[offset + i] = bin.charCodeAt(i);
+      }
+      offset += bin.length;
+    }
+
+    nativeBridge.clearPendingFile();
+    await loadFromBuffer(bytes.buffer, fileName);
+  } catch (err) {
+    setLoading(false);
+    showToast(`Gelen dosya açılamadı: ${err instanceof Error ? err.message : err}`, 'error');
+  } finally {
+    nativeFileLoading = false;
+  }
+}
+
+window.addEventListener('nanometal-native-file', () => {
+  checkNativeIncomingFile();
+});
+checkNativeIncomingFile();
+
 // Çevrimdışı PWA Service Worker kaydı & Ana Ekrana Ekle istemi
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
