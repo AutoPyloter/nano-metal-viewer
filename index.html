@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#171c26" id="meta-theme-color" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Nano Metal" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Nano Metal Viewer — IFC / STEP / IGES</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./nano-metal-logo.png" />
+    <link rel="apple-touch-icon" href="./nano-metal-logo.png" />
+    <link rel="shortcut icon" href="./nano-metal-logo.ico" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Üst Çubuk -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon">
+            <img src="./nano-metal-logo.png" alt="Nano Metal Logo" class="brand-logo" />
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">Nano Metal Viewer</span>
+            <span class="format-badges">
+              <span class="badge badge-ifc">IFC</span>
+              <span class="badge badge-step">STEP</span>
+              <span class="badge badge-iges">IGES</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <input
+            type="file"
+            id="file-input"
+            accept=".ifc,.step,.stp,.iges,.igs,.brep"
+            hidden
+          />
+          <button id="btn-open-file" class="btn btn-primary" title="Bilgisayardan IFC, STEP veya IGES dosyası seç">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+            </svg>
+            <span class="btn-label">Dosya Aç</span>
+          </button>
+
+          <div class="dropdown">
+            <button id="btn-samples" class="btn btn-secondary" title="Hazır test modellerini yükle">
+              <span class="btn-label-full">Örnek Modeller ▾</span>
+              <span class="btn-label-short">Örnek ▾</span>
+            </button>
+            <div id="samples-menu" class="dropdown-menu hidden">
+              <button class="dropdown-item" data-sample="./samples/ornek-bina.ifc">
+                <span class="badge badge-ifc">IFC</span> Örnek Bina Modeli
+              </button>
+              <button class="dropdown-item" data-sample="./samples/ornek-parca.step">
+                <span class="badge badge-step">STEP</span> Örnek Mekanik Flanş
+              </button>
+              <button class="dropdown-item" data-sample="./samples/ornek-yuzey.iges">
+                <span class="badge badge-iges">IGES</span> Örnek IGES Blok
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-export-glb" class="btn btn-accent" disabled title="Yüklü modeli Blender'da sorunsuz açılacak şekilde .glb olarak indir">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span class="btn-label-full">Blender İçin .GLB İndir</span>
+            <span class="btn-label-short">.GLB</span>
+          </button>
+
+          <button id="btn-install-pwa" class="btn btn-secondary hidden" title="Uygulamayı telefona / ana ekrana kur">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 3v12" />
+              <polyline points="7 10 12 15 17 10" />
+              <rect x="4" y="18" width="16" height="3" rx="1" />
+            </svg>
+            <span class="btn-label-short">Kur</span>
+            <span class="btn-label-full">Uygulamayı Kur</span>
+          </button>
+
+          <button id="btn-theme" class="btn btn-icon" title="Koyu / Açık Tema Değiştir">
+            ☀
+          </button>
+        </div>
+      </header>
+
+      <!-- Ana Çalışma Alanı -->
+      <div class="workspace">
+        <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+        <!-- Sol Panel: Parça Ağacı -->
+        <aside id="left-panel" class="sidebar sidebar-left">
+          <div class="panel-header">
+            <h2>Parça Ağacı</h2>
+            <div class="panel-header-actions">
+              <button id="btn-show-all" class="btn-mini" title="Tüm parçaları göster">Tümü</button>
+              <button id="btn-collapse-left" class="btn-mini" title="Paneli gizle">‹</button>
+            </div>
+          </div>
+          <div class="search-box">
+            <input type="text" id="tree-search" placeholder="Parça veya tip ara..." />
+          </div>
+          <div id="model-tree" class="tree-container">
+            <div class="empty-hint">
+              Henüz model yüklenmedi.<br />
+              IFC, STEP veya IGES dosyası açın.
+            </div>
+          </div>
+        </aside>
+
+        <!-- Orta 3B Alan -->
+        <main class="viewport-wrapper" id="viewport-wrapper">
+          <button id="btn-expand-left" class="panel-expand-btn expand-left hidden" title="Parça Ağacını Göster">›</button>
+          <button id="btn-expand-right" class="panel-expand-btn expand-right hidden" title="Özellikler Panelini Göster">‹</button>
+
+          <div id="viewport" class="viewport"></div>
+          <div id="measure-labels" class="measure-labels-layer"></div>
+
+          <!-- İlk Açılış / Sürükle-Bırak Boş Ekranı -->
+          <div id="welcome-overlay" class="welcome-overlay">
+            <div class="welcome-card">
+              <div class="welcome-icon">
+                <img src="./nano-metal-logo.png" alt="Nano Metal Logo" class="welcome-logo" />
+              </div>
+              <h1>IFC, STEP veya IGES Dosyanızı Bırakın</h1>
+              <p>
+                Dosyalar tarayıcınızda tamamen yerel olarak işlenir, hiçbir sunucuya gönderilmez.
+                Türkçe klasör/dosya adları, ölçekleme ve kamera hizalama otomatik çözülür.
+              </p>
+              <div class="welcome-buttons">
+                <button id="btn-welcome-open" class="btn btn-primary btn-lg">Dosya Seç</button>
+                <button class="btn btn-secondary" data-sample="./samples/ornek-bina.ifc">Örnek IFC</button>
+                <button class="btn btn-secondary" data-sample="./samples/ornek-parca.step">Örnek STEP</button>
+                <button class="btn btn-secondary" data-sample="./samples/ornek-yuzey.iges">Örnek IGES</button>
+              </div>
+              <div class="welcome-credit">
+                <span>Geliştirici:</span>
+                <a
+                  href="https://github.com/AutoPyloter"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="github-credit-link"
+                  title="GitHub: AutoPyloter"
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                    <path d="M12 0.297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+                  </svg>
+                  <span>AutoPyloter</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sürükle-Bırak Aktif Göstergesi -->
+          <div id="drop-overlay" class="drop-overlay hidden">
+            <div class="drop-box">
+              <strong>Dosyayı Buraya Bırakın</strong>
+              <span>Desteklenen formatlar: .ifc, .step, .stp, .iges, .igs, .brep</span>
+            </div>
+          </div>
+
+          <!-- Yükleniyor Göstergesi -->
+          <div id="loading-overlay" class="loading-overlay hidden">
+            <div class="loading-card">
+              <div class="spinner"></div>
+              <div id="loading-title" class="loading-title">Model yükleniyor...</div>
+              <div id="loading-detail" class="loading-detail">Lütfen bekleyin</div>
+            </div>
+          </div>
+
+          <!-- Gelişmiş Ölçüm Paneli -->
+          <div id="measure-panel" class="floating-panel measure-panel hidden">
+            <div class="floating-panel-header">
+              <strong>Ölçü Alma (3B)</strong>
+              <div class="floating-header-actions">
+                <button id="btn-measure-minimize" class="btn-mini" title="Paneli küçült / genişlet">▾</button>
+                <button id="btn-measure-close" class="btn-mini" title="Ölçüm modunu kapat (Esc)">✕</button>
+              </div>
+            </div>
+            <div id="measure-panel-body" class="measure-panel-body">
+
+            <div class="measure-modes">
+              <button class="measure-mode-btn active" data-measure-mode="distance" title="İki nokta arası mesafe ve ΔX/ΔY/ΔZ">Mesafe</button>
+              <button class="measure-mode-btn" data-measure-mode="angle" title="Üç nokta ile açı ölçümü">Açı</button>
+              <button class="measure-mode-btn" data-measure-mode="area" title="Çoklu nokta ile çevre ve alan ölçümü">Alan / Hat</button>
+              <button class="measure-mode-btn" data-measure-mode="point" title="Tıklanan noktanın X, Y, Z koordinatı">Koordinat</button>
+            </div>
+
+            <div class="measure-options">
+              <label class="checkbox-label" title="Mesafe ölçümünde ΔX, ΔY, ΔZ dik eksen çizgilerini göster">
+                <input type="checkbox" id="measure-axes" checked />
+                ΔX/ΔY/ΔZ
+              </label>
+              <div class="axis-lock-group" title="Ölçümü tek eksene kilitle">
+                <button class="axis-lock-btn active" data-axis-lock="none">Serbest</button>
+                <button class="axis-lock-btn axis-x" data-axis-lock="x">X</button>
+                <button class="axis-lock-btn axis-y" data-axis-lock="y">Y</button>
+                <button class="axis-lock-btn axis-z" data-axis-lock="z">Z</button>
+              </div>
+              <select id="measure-unit" class="mini-select" title="Ölçü birimi">
+                <option value="auto" selected>Oto</option>
+                <option value="mm">mm</option>
+                <option value="cm">cm</option>
+                <option value="m">m</option>
+              </select>
+            </div>
+
+            <!-- Detaylı İkonlu OSNAP Ayarları -->
+            <div class="osnap-box">
+              <div class="osnap-header">
+                <label class="checkbox-label" title="Otomatik yakalamayı aç/kapat (S)">
+                  <input type="checkbox" id="measure-snap" checked />
+                  <strong>Yakalama (OSNAP)</strong>
+                </label>
+                <div class="osnap-header-btns">
+                  <button id="btn-snap-all" class="btn-tiny" title="Tüm snap tiplerini aç">Tümü</button>
+                  <button id="btn-snap-none" class="btn-tiny" title="Tüm snap tiplerini kapat">Hiçbiri</button>
+                </div>
+              </div>
+
+              <div id="osnap-grid" class="osnap-grid">
+                <button class="osnap-chip active" data-snap-type="vertex" style="--chip-color:#22c55e" title="Köşe / Uç Nokta (Kare)">
+                  <span class="osnap-chip-icon">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4">
+                      <rect x="4" y="4" width="16" height="16" rx="1"/>
+                      <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>
+                    </svg>
+                  </span>
+                  <span>Köşe</span>
+                </button>
+                <button class="osnap-chip active" data-snap-type="midpoint" style="--chip-color:#f59e0b" title="Gerçek Kenar Orta Noktası (Üçgen)">
+                  <span class="osnap-chip-icon">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round">
+                      <polygon points="12,3 21,20 3,20"/>
+                      <circle cx="12" cy="15" r="1.8" fill="currentColor" stroke="none"/>
+                    </svg>
+                  </span>
+                  <span>Orta</span>
+                </button>
+                <button class="osnap-chip active" data-snap-type="center" style="--chip-color:#c084fc" title="Daire / Delik ve Düz Yüzey Merkezi (Daire + Artı)">
+                  <span class="osnap-chip-icon">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <circle cx="12" cy="12" r="8"/>
+                      <line x1="12" y1="6.5" x2="12" y2="17.5"/>
+                      <line x1="6.5" y1="12" x2="17.5" y2="12"/>
+                    </svg>
+                  </span>
+                  <span>Merkez</span>
+                </button>
+                <button class="osnap-chip active" data-snap-type="edge" style="--chip-color:#38bdf8" title="En Yakın Gerçek CAD Kenarı (Kum Saati)">
+                  <span class="osnap-chip-icon">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
+                      <polygon points="5,4 19,4 5,20 19,20"/>
+                    </svg>
+                  </span>
+                  <span>Kenar</span>
+                </button>
+                <button class="osnap-chip active" data-snap-type="perpendicular" style="--chip-color:#fb7185" title="Önceki Noktadan Kenara veya Yüzeye 90° Dik İzdüşüm">
+                  <span class="osnap-chip-icon">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square">
+                      <line x1="4" y1="19" x2="20" y2="19"/>
+                      <line x1="12" y1="4" x2="12" y2="19"/>
+                      <polyline points="12,12 18,12 18,19" stroke-width="2"/>
+                    </svg>
+                  </span>
+                  <span>Dik 90°</span>
+                </button>
+                <button class="osnap-chip active" data-snap-type="surface" style="--chip-color:#f43f5e" title="Serbest Yüzey Üzerinde Herhangi Bir Nokta">
+                  <span class="osnap-chip-icon">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                      <line x1="5" y1="5" x2="19" y2="19"/>
+                      <line x1="19" y1="5" x2="5" y2="19"/>
+                    </svg>
+                  </span>
+                  <span>Yüzey</span>
+                </button>
+              </div>
+
+              <label class="snap-radius-row" title="İmlecin yakalama noktasına çekim mesafesi (piksel)">
+                <span>Hassasiyet</span>
+                <input type="range" id="snap-radius-slider" min="8" max="36" value="20" step="2" />
+                <span id="snap-radius-val">20 px</span>
+              </label>
+            </div>
+
+            <div id="measure-hint" class="measure-hint">
+              Model üzerinde 1. noktaya tıklayın (Köşe / kenar otomatik yakalanır).
+            </div>
+
+            <div id="measure-draft-actions" class="measure-draft-actions hidden">
+              <button id="btn-measure-finish" class="btn btn-primary btn-xs">Alan / Hattı Bitir (Enter)</button>
+              <button id="btn-measure-cancel-draft" class="btn-mini">İptal</button>
+            </div>
+
+            <div id="measure-list" class="measure-list">
+              <div class="empty-hint-sm">Henüz kayıtlı ölçüm yok.</div>
+            </div>
+
+            <div class="measure-footer">
+              <button id="btn-measure-copy" class="btn-mini" disabled>Panoya Kopyala</button>
+              <button id="btn-measure-clear" class="btn-mini" disabled>Tümünü Temizle</button>
+            </div>
+            </div>
+          </div>
+
+          <!-- Kesit Alma (Clipping) Paneli -->
+          <div id="clipping-panel" class="floating-panel hidden">
+            <div class="floating-panel-header">
+              <strong>Kesit Alma (Clipping)</strong>
+              <button id="btn-clip-close" class="btn-mini">✕</button>
+            </div>
+            <div class="clip-controls">
+              <div class="clip-axes">
+                <button class="clip-axis-btn active" data-axis="x">X Ekseni</button>
+                <button class="clip-axis-btn" data-axis="y">Y Ekseni</button>
+                <button class="clip-axis-btn" data-axis="z">Z Ekseni</button>
+              </div>
+              <label class="range-row">
+                <span>Konum</span>
+                <input type="range" id="clip-slider" min="0" max="100" value="50" step="0.5" />
+                <span id="clip-value">50%</span>
+              </label>
+              <div class="clip-footer">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="clip-enabled" checked />
+                  Aktif
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="clip-flip" />
+                  Ters Çevir
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="clip-helper" checked />
+                  Düzlemi Göster
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alt Yüzen Araç Çubuğu -->
+          <div class="viewport-toolbar">
+            <div class="toolbar-group">
+              <button id="btn-fit" class="tool-btn" title="Tüm Modele Sığdır (F)">Sığdır</button>
+              <button id="btn-center-selected" class="tool-btn" disabled title="Seçili Parçayı Merkeze Al ve Döndürme Ekseni Yap (C)">◎ Merkeze Al</button>
+              <button id="btn-autorotate-toggle" class="tool-btn" title="Otomatik Döndürmeyi Aç/Kapat (R)">↻ Oto Döndür</button>
+              <button id="btn-view-iso" class="tool-btn" title="İzometrik Görünüm">İzo</button>
+              <button id="btn-view-front" class="tool-btn" title="Ön Görünüm">Ön</button>
+              <button id="btn-view-top" class="tool-btn" title="Üst Görünüm">Üst</button>
+              <button id="btn-view-right" class="tool-btn" title="Sağ Görünüm">Sağ</button>
+            </div>
+            <div class="toolbar-sep"></div>
+            <div class="toolbar-group">
+              <button id="btn-mode-shaded" class="tool-btn active" title="Katı Yüzey">Katı</button>
+              <button id="btn-mode-edges" class="tool-btn" title="Katı + Kenar Çizgileri">Kenarlı</button>
+              <button id="btn-mode-wire" class="tool-btn" title="Tel Kafes">Tel Kafes</button>
+              <button id="btn-mode-xray" class="tool-btn" title="Yarı Saydam (X-Ray)">X-Ray</button>
+            </div>
+            <div class="toolbar-sep"></div>
+            <div class="toolbar-group">
+              <button id="btn-clip-toggle" class="tool-btn" title="Kesit Alma">Kesit</button>
+              <button id="btn-measure-toggle" class="tool-btn" title="Ölçü Alma: Mesafe, Açı, Alan, Koordinat (M)">📏 Ölçü Al</button>
+              <button id="btn-grid-toggle" class="tool-btn active" title="Izgara ve Eksenleri Aç/Kapat">Izgara</button>
+            </div>
+          </div>
+        </main>
+
+        <!-- Sağ Panel: Özellikler & Ayarlar -->
+        <aside id="right-panel" class="sidebar sidebar-right">
+          <div class="panel-header">
+            <h2>Özellikler</h2>
+            <button id="btn-collapse-right" class="btn-mini" title="Paneli gizle">›</button>
+          </div>
+
+          <div class="inspector-scroll">
+            <section class="inspector-section">
+              <h3>Seçili Parça</h3>
+              <div id="selection-info" class="empty-hint-sm">
+                Model üzerinde bir parçaya tıklayın veya soldaki ağaçtan seçin.
+              </div>
+              <div id="selection-actions" class="selection-actions hidden">
+                <button id="btn-focus-selected" class="btn-mini" title="Seçili parçayı merkeze al (C)">◎ Merkeze Al</button>
+                <button id="btn-toggle-selected" class="btn-mini">Gizle / Göster</button>
+                <button id="btn-isolate-selected" class="btn-mini">İzole Et</button>
+              </div>
+            </section>
+
+            <section class="inspector-section">
+              <h3>Model Özeti</h3>
+              <dl id="model-summary" class="prop-list">
+                <div class="prop-row"><dt>Dosya</dt><dd id="sum-name">—</dd></div>
+                <div class="prop-row"><dt>Format</dt><dd id="sum-format">—</dd></div>
+                <div class="prop-row"><dt>Parça Sayısı</dt><dd id="sum-meshes">—</dd></div>
+                <div class="prop-row"><dt>Üçgen Sayısı</dt><dd id="sum-tris">—</dd></div>
+                <div class="prop-row"><dt>Boyut (X × Y × Z)</dt><dd id="sum-dims">—</dd></div>
+              </dl>
+            </section>
+
+            <section class="inspector-section">
+              <h3>İçe Aktarma Ayarları</h3>
+              <div class="form-group">
+                <label for="setting-up-axis">Model Yukarı Ekseni</label>
+                <select id="setting-up-axis">
+                  <option value="auto" selected>Otomatik (Önerilen)</option>
+                  <option value="z">Z-Yukarı (STEP / IGES / CAD)</option>
+                  <option value="y">Y-Yukarı (IFC / SolidWorks)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="setting-quality">STEP / IGES Yüzey Kalitesi</label>
+                <select id="setting-quality">
+                  <option value="low">Hızlı (Düşük Detay)</option>
+                  <option value="medium" selected>Dengeli (Önerilen)</option>
+                  <option value="high">Yüksek Detay</option>
+                </select>
+              </div>
+              <button id="btn-reload-model" class="btn btn-secondary btn-full" disabled>
+                Ayarlarla Yeniden Yükle
+              </button>
+            </section>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Alt Durum Çubuğu -->
+      <footer class="statusbar">
+        <div id="status-message" class="status-left">Hazır — Dosya açmak için "Dosya Aç" butonuna tıklayın veya sürükleyip bırakın.</div>
+        <div class="status-right">
+          <span>Çift Tık / C: Merkeze Al</span>
+          <span>R: Oto Döndür</span>
+          <span>M: Ölçü Al</span>
+          <span>F: Sığdır</span>
+          <span class="status-sep">|</span>
+          <a
+            href="https://github.com/AutoPyloter"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="github-credit-link status-credit"
+            title="GitHub: https://github.com/AutoPyloter"
+          >
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+              <path d="M12 0.297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+            </svg>
+            <span>AutoPyloter</span>
+          </a>
+        </div>
+      </footer>
+
+      <!-- Hata / Bildirim Toast -->
+      <div id="toast-container" class="toast-container"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

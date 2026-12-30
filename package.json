@@ -1,0 +1,23 @@
+{
+  "name": "cad-bim-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Nano Metal Viewer — Yerel IFC, STEP ve IGES 3B Görüntüleyici, Ölçüm ve GLB Dönüştürücü",
+  "scripts": {
+    "sync-wasm": "node scripts/sync-wasm.mjs",
+    "dev": "node scripts/sync-wasm.mjs && vite",
+    "build": "node scripts/sync-wasm.mjs && vite build",
+    "portable": "node scripts/sync-wasm.mjs && vite build && node scripts/build-portable.mjs",
+    "serve": "node server.mjs",
+    "serve:mobile": "node server.mjs --lan"
+  },
+  "dependencies": {
+    "occt-import-js": "^0.0.23",
+    "three": "^0.175.0",
+    "web-ifc": "^0.0.68"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

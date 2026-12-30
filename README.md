@@ -1,0 +1,27 @@
+# Nano Metal Viewer (IFC / STEP / IGES)
+
+Tarayıcıda tamamen yerel olarak çalışan, Türkçe dosya/klasör adlarıyla ve büyük koordinatlı mühendislik modelleriyle sorunsuz çalışan 3B görüntüleyici, ölçüm aracı ve Blender `.glb` dönüştürücü.
+
+## Desteklenen Formatlar
+- **IFC (`.ifc`)** — `web-ifc` (WASM) motoru ile BIM yapı ağacı, renk/şeffaflık ve özellik setleri (Psets)
+- **STEP (`.step`, `.stp`)** — `occt-import-js` (OpenCASCADE WASM) motoru ile B-Rep katı/yüzeyler ve parça hiyerarşisi
+- **IGES (`.iges`, `.igs`) & BREP (`.brep`)** — OpenCASCADE WASM motoru ile yüzey ve katılar
+
+## Öne Çıkan Özellikler
+- **Otomatik Ortalama ve Kamera Sığdırma:** Orijinden yüzlerce metre/kilometre uzakta kaydedilmiş şantiye/CAD modelleri otomatik merkeze alınır ve her zaman görünür.
+- **Türkçe Karakter Sorunu Yok:** Dosyalar doğrudan bellekten okunduğu için `Masaüstü`, `ö, ü, ş, ğ, ç, İ` gibi karakterlerde hata vermez.
+- **Gelişmiş 3B Ölçü Alma (`M`) & CAD OSNAP (`S`):**
+  - **İkonlu & Ayarlanabilir OSNAP:** Her biri ayrı açılıp kapatılabilen ve 3B üzerinde kendi CAD sembolüyle görünen yakalama modları: **Köşe** (Yeşil Kare `□`), **Orta Nokta** (Sarı Üçgen `△`), **Daire/Delik & Yüzey Merkezi** (Mor `⊕`), **En Yakın Gerçek CAD Kenarı** (Mavi `⧖`), **90° Dik İzdüşüm** (Mercan `⊥`) ve **Serbest Yüzey** (`✕`) + ayarlanabilir yakalama hassasiyeti (`8–36 px`) ve `X / Y / Z` eksen kilidi.
+  - **4 Ölçüm Modu:** Mesafe (`ΔX / ΔY / ΔZ` dik eksen izdüşümleriyle), Açı (3 nokta + 3B açı yayı), Alan / Hat (çoklu nokta ile `m²`/`cm²`/`mm²` ve çevre), Nokta Koordinatı (`X, Y, Z` ve Kot).
+  - **3B Yüzen Ölçü Etiketleri, Çoklu Ölçüm Listesi, Birim Seçimi (`Oto / mm / cm / m`) ve Panoya Kopyalama.**
+- **Parça Ağacı & Filtreleme:** Parça arama, gizleme/gösterme, izole etme ve odaklanma.
+- **Görünüm & Kesit Araçları:** Katı, Kenarlı, Tel Kafes, X-Ray ve X/Y/Z kesit alma (clipping).
+- **Blender İçin `.GLB` İndir:** Görüntülediğiniz modeli merkeze alınmış ve gerçek metre ölçeğinde tek tıkla `.glb` olarak indirip Blender’da `File > Import > glTF 2.0` ile anında açabilirsiniz.
+
+## Nasıl Çalıştırılır?
+1. Klasördeki **`baslat.bat`** dosyasına çift tıklayın.
+2. Tarayıcınız otomatik olarak `http://127.0.0.1:4173` adresinde açılır.
+3. `.ifc`, `.step`, `.stp`, `.iges` veya `.igs` dosyanızı pencereye sürükleyip bırakın ya da **Dosya Aç** butonuna tıklayın.
+
+## Geliştirici / Künye
+- GitHub: [AutoPyloter](https://github.com/AutoPyloter)
