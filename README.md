@@ -2,6 +2,8 @@
 
 Tarayıcıda tamamen yerel olarak çalışan, Türkçe dosya/klasör adlarıyla ve büyük koordinatlı mühendislik modelleriyle sorunsuz çalışan 3B görüntüleyici, ölçüm aracı ve Blender `.glb` dönüştürücü.
 
+**Canlı Uygulama (Web & Mobil PWA):** https://autopyloter.github.io/nano-metal-viewer/
+
 ## Desteklenen Formatlar
 - **IFC (`.ifc`)** — `web-ifc` (WASM) motoru ile BIM yapı ağacı, renk/şeffaflık ve özellik setleri (Psets)
 - **STEP (`.step`, `.stp`)** — `occt-import-js` (OpenCASCADE WASM) motoru ile B-Rep katı/yüzeyler ve parça hiyerarşisi
@@ -19,6 +21,14 @@ Tarayıcıda tamamen yerel olarak çalışan, Türkçe dosya/klasör adlarıyla 
 - **Blender İçin `.GLB` İndir:** Görüntülediğiniz modeli merkeze alınmış ve gerçek metre ölçeğinde tek tıkla `.glb` olarak indirip Blender’da `File > Import > glTF 2.0` ile anında açabilirsiniz.
 
 ## Nasıl Çalıştırılır?
+
+### Mobil & Çevrimdışı Kullanım (PWA — iPhone & Android)
+1. Telefon tarayıcısında https://autopyloter.github.io/nano-metal-viewer/ adresini açın.
+2. **iPhone (Safari):** **Paylaş (↑)** → **Ana Ekrana Ekle**'ye dokunun.  
+   **Android (Chrome):** Üst bardaki **Kur** butonuna (veya menü → **Ana ekrana ekle**) dokunun.
+3. İlk açılıştan sonra uygulama ve 3B WASM motorları cihazda önbelleğe alınır; internetsiz (uçak modunda) çalışır ve dosyalarınız cihazınızdan dışarı çıkmaz.
+
+### Masaüstü (Yerel)
 1. Klasördeki **`baslat.bat`** dosyasına çift tıklayın.
 2. Tarayıcınız otomatik olarak `http://127.0.0.1:4173` adresinde açılır.
 3. `.ifc`, `.step`, `.stp`, `.iges` veya `.igs` dosyanızı pencereye sürükleyip bırakın ya da **Dosya Aç** butonuna tıklayın.
