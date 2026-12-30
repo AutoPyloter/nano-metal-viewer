@@ -1,0 +1,11 @@
+{
+  "appId": "com.nanometal.viewer",
+  "appName": "Nano Metal Viewer",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#11151c"
+  }
+}

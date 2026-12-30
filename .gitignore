@@ -5,3 +5,6 @@ dist/
 public/wasm/occt-import-js.js
 public/wasm/occt-import-js.wasm
 public/wasm/web-ifc.wasm
+android/app/src/main/assets/public/
+android/app/build/
+android/.gradle/

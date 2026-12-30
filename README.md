@@ -2,7 +2,8 @@
 
 Tarayıcıda tamamen yerel olarak çalışan, Türkçe dosya/klasör adlarıyla ve büyük koordinatlı mühendislik modelleriyle sorunsuz çalışan 3B görüntüleyici, ölçüm aracı ve Blender `.glb` dönüştürücü.
 
-**Canlı Uygulama (Web & Mobil PWA):** https://autopyloter.github.io/nano-metal-viewer/
+**Canlı Uygulama (Web & iOS/Android PWA):** https://autopyloter.github.io/nano-metal-viewer/  
+**Android APK (Doğrudan İndir):** [NanoMetalViewer.apk](https://github.com/AutoPyloter/nano-metal-viewer/releases/latest/download/NanoMetalViewer.apk)
 
 ## Desteklenen Formatlar
 - **IFC (`.ifc`)** — `web-ifc` (WASM) motoru ile BIM yapı ağacı, renk/şeffaflık ve özellik setleri (Psets)
@@ -21,6 +22,11 @@ Tarayıcıda tamamen yerel olarak çalışan, Türkçe dosya/klasör adlarıyla 
 - **Blender İçin `.GLB` İndir:** Görüntülediğiniz modeli merkeze alınmış ve gerçek metre ölçeğinde tek tıkla `.glb` olarak indirip Blender’da `File > Import > glTF 2.0` ile anında açabilirsiniz.
 
 ## Nasıl Çalıştırılır?
+
+### Android Uygulaması (APK — Mağazasız & Çevrimdışı)
+1. [NanoMetalViewer.apk](https://github.com/AutoPyloter/nano-metal-viewer/releases/latest/download/NanoMetalViewer.apk) dosyasını Android telefonunuza indirin.
+2. İndirilen `.apk` dosyasına dokunup kurulumu onaylayın.
+3. Tam ekran ve %100 çevrimdışı çalışır; açtığınız CAD/BIM dosyaları cihazınızdan dışarı çıkmaz.
 
 ### Mobil & Çevrimdışı Kullanım (PWA — iPhone & Android)
 1. Telefon tarayıcısında https://autopyloter.github.io/nano-metal-viewer/ adresini açın.

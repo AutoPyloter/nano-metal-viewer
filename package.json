@@ -13,11 +13,14 @@
     "serve:mobile": "node server.mjs --lan"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "occt-import-js": "^0.0.23",
     "three": "^0.175.0",
     "web-ifc": "^0.0.68"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "vite": "^6.2.0"
   }
 }
