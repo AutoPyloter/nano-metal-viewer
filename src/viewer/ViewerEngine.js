@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { MeasureManager } from './MeasureManager.js';
+import { ClipManager } from './ClipManager.js';
 
 export class ViewerEngine {
   constructor(container, callbacks = {}) {
@@ -77,19 +78,14 @@ export class ViewerEngine {
     this.selectedPartId = null;
     this.selectedSavedMaterials = [];
 
-    // Kesit (Clipping)
-    this.clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
-    this.clipState = {
-      open: false,
-      enabled: true,
-      axis: 'x',
-      percent: 50,
-      flip: false,
-      showHelper: true,
-    };
-    this.clipHelperMesh = this.createClipHelper();
-    this.clipHelperMesh.visible = false;
-    this.scene.add(this.clipHelperMesh);
+    // Gelişmiş Tekla tarzı çoklu kesit (Clipping) yöneticisi
+    this.clip = new ClipManager(this, {
+      onChange: (state) => {
+        if (this.callbacks.onClipChange) {
+          this.callbacks.onClipChange(state);
+        }
+      },
+    });
 
     // Yüzeye Dik Bak (View on Plane) & Dönme Noktası (Set Pivot) 3B göstergeleri
     this.planePreviewGroup = this.createPlanePreviewHelper();
@@ -250,7 +246,7 @@ export class ViewerEngine {
     this.raycaster.setFromCamera(ndc, this.camera);
     const hits = this.raycaster.intersectObjects(this.getPickableMeshes(), false);
     const activeClip = this.isClippingActive();
-    return hits.find((h) => !activeClip || this.clipPlane.distanceToPoint(h.point) >= -1e-4) || null;
+    return hits.find((h) => !activeClip || this.isPointVisibleByClip(h.point)) || null;
   }
 
   computeWorldFaceNormal(hit) {
@@ -266,7 +262,7 @@ export class ViewerEngine {
   }
 
   updatePlanePreview(event) {
-    if (this.navTool !== 'viewOnPlane' || !this.currentModel) {
+    if ((this.navTool !== 'viewOnPlane' && this.navTool !== 'addClipPlane') || !this.currentModel) {
       this.planePreviewGroup.visible = false;
       return;
     }
@@ -431,6 +427,9 @@ export class ViewerEngine {
         clearTimeout(touchAimTimer);
         touchAimTimer = null;
       }
+      if (this.clip && this.clip.handlePointerUp()) {
+        return;
+      }
       if (touchAimActive) {
         touchAimActive = false;
         this.controls.enabled = true;
@@ -447,6 +446,11 @@ export class ViewerEngine {
       }
       multiTouchUsed = false;
       this.pointerDownPos.set(e.clientX, e.clientY);
+
+      // 3B kesit düzlemi makas/ok tutamacını yakala ve sürükle
+      if (this.clip && this.clip.handlePointerDown(e)) {
+        return;
+      }
 
       // Dokunmatik ekranda ölçüm modundayken basılı tutup sürükleyerek OSNAP hedefleme
       if (e.pointerType === 'touch' && this.measure && this.measure.active) {
@@ -480,9 +484,12 @@ export class ViewerEngine {
         }
         return;
       }
+      if (this.clip && this.clip.handlePointerMove(e)) {
+        return;
+      }
       if (this.measure && this.measure.active) {
         this.measure.handlePointerMove(e);
-      } else if (this.navTool === 'viewOnPlane') {
+      } else if (this.navTool === 'viewOnPlane' || this.navTool === 'addClipPlane') {
         this.updatePlanePreview(e);
       }
     });
@@ -499,6 +506,9 @@ export class ViewerEngine {
         touchAimTimer = null;
       }
 
+      if (this.clip && this.clip.handlePointerUp()) {
+        return;
+      }
       if (touchAimActive) {
         touchAimActive = false;
         this.controls.enabled = true;
@@ -536,8 +546,7 @@ export class ViewerEngine {
       );
       this.raycaster.setFromCamera(ndc, this.camera);
       const hits = this.raycaster.intersectObjects(this.getPickableMeshes(), false);
-      const activeClip = this.isClippingActive();
-      const validHit = hits.find((h) => !activeClip || this.clipPlane.distanceToPoint(h.point) >= -1e-4);
+      const validHit = hits.find((h) => this.isPointVisibleByClip(h.point));
       if (validHit && validHit.object.userData.partId) {
         this.selectPart(validHit.object.userData.partId);
         this.focusPart(validHit.object.userData.partId);
@@ -573,6 +582,18 @@ export class ViewerEngine {
       return;
     }
 
+    if (this.navTool === 'addClipPlane') {
+      const hit = this.raycastModelAt(event.clientX, event.clientY);
+      if (hit && hit.face) {
+        const added = this.clip.addPlaneFromFaceHit(hit);
+        if (added) {
+          this.showPivotPulse(hit.point);
+        }
+        this.setNavTool(null);
+      }
+      return;
+    }
+
     if (this.navTool === 'setPivot') {
       const hit = this.raycastModelAt(event.clientX, event.clientY);
       if (hit) {
@@ -596,8 +617,7 @@ export class ViewerEngine {
     const hits = this.raycaster.intersectObjects(this.getPickableMeshes(), false);
 
     // Aktif kesit varsa kesit arkasındaki tıklamaları yoksay
-    const activeClip = this.isClippingActive();
-    const validHit = hits.find((h) => !activeClip || this.clipPlane.distanceToPoint(h.point) >= -1e-4);
+    const validHit = hits.find((h) => this.isPointVisibleByClip(h.point));
 
     if (validHit && validHit.object.userData.partId) {
       this.selectPart(validHit.object.userData.partId);
@@ -689,6 +709,7 @@ export class ViewerEngine {
   clearModel() {
     this.clearSelection();
     this.clearMeasurement();
+    if (this.clip) this.clip.clearAll();
 
     if (this.currentModel) {
       const { group, dispose } = this.currentModel;
@@ -709,7 +730,6 @@ export class ViewerEngine {
       if (typeof dispose === 'function') dispose();
       this.currentModel = null;
     }
-    this.clipHelperMesh.visible = false;
   }
 
   fitToObject(targetObj = this.modelPivot) {
@@ -1015,69 +1035,17 @@ export class ViewerEngine {
     return box.isEmpty() ? null : box.getSize(new THREE.Vector3());
   }
 
-  // Kesit Alma (Clipping)
+  // Kesit Alma (Tekla tarzı çoklu ClipManager)
   isClippingActive() {
-    return this.clipState.open && this.clipState.enabled && !!this.currentModel;
+    return this.clip ? this.clip.isActive() : false;
   }
 
-  setClippingState(patch) {
-    Object.assign(this.clipState, patch);
-    this.updateClipping();
+  isPointVisibleByClip(point) {
+    return this.clip ? this.clip.isPointVisible(point) : true;
   }
 
   updateClipping() {
-    const active = this.isClippingActive();
-
-    if (active && !this.modelBounds.isEmpty()) {
-      const { axis, percent, flip, showHelper } = this.clipState;
-      const minVal = this.modelBounds.min[axis];
-      const maxVal = this.modelBounds.max[axis];
-      const margin = (maxVal - minVal) * 0.02 + 1e-4;
-      const pos = THREE.MathUtils.lerp(minVal - margin, maxVal + margin, percent / 100);
-
-      const normal = new THREE.Vector3(
-        axis === 'x' ? 1 : 0,
-        axis === 'y' ? 1 : 0,
-        axis === 'z' ? 1 : 0
-      );
-      if (!flip) normal.negate();
-
-      // Plane equation: normal · p + constant >= 0 -> görünür
-      const pointOnPlane = new THREE.Vector3();
-      pointOnPlane[axis] = pos;
-      this.clipPlane.setFromNormalAndCoplanarPoint(normal, pointOnPlane);
-
-      const size = this.modelBounds.getSize(new THREE.Vector3());
-      const center = this.modelBounds.getCenter(new THREE.Vector3());
-      const planeSpan = Math.max(size.x, size.y, size.z) * 1.25;
-
-      this.clipHelperMesh.scale.set(planeSpan, planeSpan, 1);
-      this.clipHelperMesh.position.copy(center);
-      this.clipHelperMesh.position[axis] = pos;
-      this.clipHelperMesh.rotation.set(0, 0, 0);
-      if (axis === 'x') this.clipHelperMesh.rotation.y = Math.PI / 2;
-      if (axis === 'y') this.clipHelperMesh.rotation.x = Math.PI / 2;
-      this.clipHelperMesh.visible = showHelper;
-    } else {
-      this.clipHelperMesh.visible = false;
-    }
-
-    const planes = active ? [this.clipPlane] : [];
-    const mats = this.getAllModelMaterials();
-    for (const m of mats) {
-      m.clippingPlanes = planes;
-      m.clipShadows = false;
-      m.needsUpdate = true;
-    }
-
-    // Kenar çizgilerine de kesit düzlemi uygula
-    if (this.currentModel) {
-      this.currentModel.group.traverse((obj) => {
-        if (obj.userData.isEdgeOverlay && obj.material) {
-          obj.material.clippingPlanes = planes;
-        }
-      });
-    }
+    if (this.clip) this.clip.applyToScene();
   }
 
   // Ölçüm aracı kısayolları

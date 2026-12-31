@@ -70,14 +70,17 @@ const els = {
   btnClipToggle: $('btn-clip-toggle'),
   btnMeasureToggle: $('btn-measure-toggle'),
   btnGridToggle: $('btn-grid-toggle'),
-  // Kesit
+  // Kesit (Tekla tarzı çoklu ClipManager)
   clippingPanel: $('clipping-panel'),
   btnClipClose: $('btn-clip-close'),
-  clipSlider: $('clip-slider'),
-  clipValue: $('clip-value'),
+  clipCountBadge: $('clip-count-badge'),
+  btnClipPickFace: $('btn-clip-pick-face'),
+  btnClipBoxModel: $('btn-clip-box-model'),
+  btnClipBoxSelected: $('btn-clip-box-selected'),
+  clipList: $('clip-list'),
   clipEnabled: $('clip-enabled'),
-  clipFlip: $('clip-flip'),
   clipHelper: $('clip-helper'),
+  btnClipClearAll: $('btn-clip-clear-all'),
   // Ölçüm
   measureLabels: $('measure-labels'),
   measurePanel: $('measure-panel'),
@@ -168,15 +171,19 @@ const viewer = new ViewerEngine(els.viewport, {
   onSelect: (partId) => handleSelectionChanged(partId),
   onMeasureChange: (state) => renderMeasureUI(state),
   onNavToolChange: (tool) => syncNavToolUI(tool),
+  onClipChange: (state) => renderClipUI(state),
 });
 
 function syncNavToolUI(tool) {
   if (els.btnViewPlane) els.btnViewPlane.classList.toggle('active', tool === 'viewOnPlane');
   if (els.btnSetPivot) els.btnSetPivot.classList.toggle('active', tool === 'setPivot');
+  if (els.btnClipPickFace) els.btnClipPickFace.classList.toggle('active', tool === 'addClipPlane');
   if (tool === 'viewOnPlane') {
     setStatus('Yüze Dik Bak (View on Plane): Hizalamak istediğiniz yüzeye tıklayın (İptal: Esc)');
   } else if (tool === 'setPivot') {
     setStatus('Dönme Noktası (Set View Point): Döndürme ekseni yapmak istediğiniz noktaya tıklayın (İptal: Esc)');
+  } else if (tool === 'addClipPlane') {
+    setStatus('Kesit Yüzeyi Seç (Shift+X): Kesit oluşturmak istediğiniz herhangi bir yüzeye tıklayın (İptal: Esc)');
   }
 }
 
@@ -674,41 +681,149 @@ els.btnGridToggle.addEventListener('click', () => {
   viewer.setGridVisible(next);
 });
 
-// Kesit Alma
+// Kesit Alma (Tekla tarzı çoklu kesit düzlemi & 3B sürükleme)
+function renderClipUI(state) {
+  const count = state.planes.length;
+  if (els.clipCountBadge) els.clipCountBadge.textContent = `${count}/${state.maxPlanes}`;
+  if (els.clipEnabled) els.clipEnabled.checked = state.globalEnabled;
+  if (els.clipHelper) els.clipHelper.checked = state.showHelpers;
+  if (els.btnClipClearAll) els.btnClipClearAll.disabled = count === 0;
+  if (els.btnClipToggle) {
+    const panelOpen = !els.clippingPanel.classList.contains('hidden');
+    els.btnClipToggle.classList.toggle('active', panelOpen || (count > 0 && state.globalEnabled));
+  }
+
+  if (!els.clipList) return;
+  if (count === 0) {
+    els.clipList.innerHTML =
+      '<div class="empty-hint-sm">Henüz kesit yok. <strong>"Yüzeyden Ekle"</strong> ile herhangi bir plakaya tıklayın veya <strong>+X / +Y / +Z</strong> seçin. 3B oklardan tutup sürükleyebilirsiniz.</div>';
+    return;
+  }
+
+  const maxOff = state.halfSpan || 5;
+  const step = Math.max(maxOff / 250, 0.001);
+  els.clipList.innerHTML = '';
+
+  for (const p of state.planes) {
+    const card = document.createElement('div');
+    card.className = `clip-plane-card${p.enabled ? '' : ' clip-disabled'}`;
+    card.innerHTML = `
+      <div class="clip-plane-top">
+        <span class="clip-plane-name">
+          <span class="clip-dot" style="background:${p.colorHex}"></span>
+          <span>${escapeHtml(p.label)}</span>
+        </span>
+        <span class="clip-plane-val">${escapeHtml(p.offsetText)}</span>
+        <div class="clip-plane-btns">
+          <button class="btn-tiny" data-act="toggle" title="Kesiti aç/kapat">${p.enabled ? '👁' : '🚫'}</button>
+          <button class="btn-tiny" data-act="flip" title="Kesit yönünü ters çevir">⇄</button>
+          <button class="btn-tiny" data-act="align" title="Kamerayı bu kesit düzlemine dik hizala">📐</button>
+          <button class="btn-tiny" data-act="del" title="Bu kesit düzlemini sil">✕</button>
+        </div>
+      </div>
+      <div class="clip-plane-slider-row">
+        <input type="range" class="clip-plane-slider" min="${(-maxOff).toFixed(3)}" max="${maxOff.toFixed(3)}" step="${step.toFixed(4)}" value="${Math.max(-maxOff, Math.min(maxOff, p.offset)).toFixed(4)}" />
+      </div>
+      <div class="clip-nudge-row">
+        <button class="btn-tiny" data-nudge="-0.1">-100</button>
+        <button class="btn-tiny" data-nudge="-0.01">-10</button>
+        <button class="btn-tiny" data-nudge="0" title="Başlangıç noktasına sıfırla">0</button>
+        <button class="btn-tiny" data-nudge="0.01">+10</button>
+        <button class="btn-tiny" data-nudge="0.1">+100 mm</button>
+      </div>
+    `;
+
+    card.querySelector('[data-act="toggle"]').addEventListener('click', () => viewer.clip.togglePlaneEnabled(p.id));
+    card.querySelector('[data-act="flip"]').addEventListener('click', () => viewer.clip.flipPlane(p.id));
+    card.querySelector('[data-act="align"]').addEventListener('click', () => viewer.clip.alignCameraToPlane(p.id));
+    card.querySelector('[data-act="del"]').addEventListener('click', () => viewer.clip.removePlane(p.id));
+
+    const slider = card.querySelector('.clip-plane-slider');
+    slider.addEventListener('input', (e) => {
+      viewer.clip.setPlaneOffset(p.id, Number(e.target.value));
+    });
+
+    card.querySelectorAll('[data-nudge]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.getAttribute('data-nudge'));
+        if (delta === 0) viewer.clip.setPlaneOffset(p.id, 0);
+        else viewer.clip.nudgePlane(p.id, delta);
+      });
+    });
+
+    els.clipList.appendChild(card);
+  }
+}
+
 function toggleClipping(forceOpen) {
   const open = typeof forceOpen === 'boolean' ? forceOpen : els.clippingPanel.classList.contains('hidden');
   els.clippingPanel.classList.toggle('hidden', !open);
-  els.btnClipToggle.classList.toggle('active', open);
   if (open && isMobileViewport()) {
     setLeftPanelOpen(false);
     setRightPanelOpen(false);
   }
-  viewer.setClippingState({ open });
+  renderClipUI(viewer.clip.getState());
 }
+
 els.btnClipToggle.addEventListener('click', () => toggleClipping());
 els.btnClipClose.addEventListener('click', () => toggleClipping(false));
 
-document.querySelectorAll('.clip-axis-btn').forEach((btn) => {
+if (els.btnClipPickFace) {
+  els.btnClipPickFace.addEventListener('click', () => {
+    if (!currentModelData) {
+      showToast('Önce bir 3B model yükleyin.', 'info');
+      return;
+    }
+    if (viewer.clip.planes.length >= 6) {
+      showToast('En fazla 6 kesit düzlemi aynı anda eklenebilir.', 'info');
+      return;
+    }
+    activateNavTool('addClipPlane');
+  });
+}
+
+document.querySelectorAll('.clip-add-axis').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.clip-axis-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    viewer.setClippingState({ axis: btn.getAttribute('data-axis') });
+    if (!currentModelData) {
+      showToast('Önce bir 3B model yükleyin.', 'info');
+      return;
+    }
+    const added = viewer.clip.addAxisPlane(btn.getAttribute('data-add-axis'));
+    if (!added) showToast('En fazla 6 kesit düzlemi eklenebilir.', 'info');
   });
 });
-els.clipSlider.addEventListener('input', (e) => {
-  const val = Number(e.target.value);
-  els.clipValue.textContent = `${val}%`;
-  viewer.setClippingState({ percent: val });
-});
-els.clipEnabled.addEventListener('change', (e) => {
-  viewer.setClippingState({ enabled: e.target.checked });
-});
-els.clipFlip.addEventListener('change', (e) => {
-  viewer.setClippingState({ flip: e.target.checked });
-});
-els.clipHelper.addEventListener('change', (e) => {
-  viewer.setClippingState({ showHelper: e.target.checked });
-});
+
+if (els.btnClipBoxModel) {
+  els.btnClipBoxModel.addEventListener('click', () => {
+    if (!currentModelData) {
+      showToast('Önce bir 3B model yükleyin.', 'info');
+      return;
+    }
+    viewer.clip.createSectionBox();
+    showToast('6 yüzeyli Kesit Kutusu oluşturuldu. 3B okları sürükleyerek kırpabilirsiniz.', 'success');
+  });
+}
+
+if (els.btnClipBoxSelected) {
+  els.btnClipBoxSelected.addEventListener('click', () => {
+    if (!selectedPartId) {
+      showToast('Önce modelden bir parça seçin.', 'info');
+      return;
+    }
+    viewer.clip.createSelectedPartSectionBox();
+    showToast('Seçili parça etrafında Kesit Kutusu oluşturuldu.', 'success');
+  });
+}
+
+if (els.clipEnabled) {
+  els.clipEnabled.addEventListener('change', (e) => viewer.clip.setGlobalEnabled(e.target.checked));
+}
+if (els.clipHelper) {
+  els.clipHelper.addEventListener('change', (e) => viewer.clip.setShowHelpers(e.target.checked));
+}
+if (els.btnClipClearAll) {
+  els.btnClipClearAll.addEventListener('click', () => viewer.clip.clearAll());
+}
 
 // Ölçüm
 function setMeasureMinimized(minimized) {
@@ -813,6 +928,9 @@ window.addEventListener('keydown', (e) => {
     } else {
       activateNavTool('viewOnPlane');
     }
+  } else if ((e.key === 'x' || e.key === 'X') && e.shiftKey) {
+    if (els.clippingPanel.classList.contains('hidden')) toggleClipping(true);
+    activateNavTool('addClipPlane');
   } else if (e.key === 'v' || e.key === 'V') {
     activateNavTool('setPivot');
   } else if (e.key === 'o' || e.key === 'O') {

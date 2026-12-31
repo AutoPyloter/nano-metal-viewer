@@ -313,36 +313,42 @@
             </div>
           </div>
 
-          <!-- Kesit Alma (Clipping) Paneli -->
-          <div id="clipping-panel" class="floating-panel hidden">
+          <!-- Gelişmiş Tekla Tarzı Çoklu Kesit Alma (Clipping) Paneli -->
+          <div id="clipping-panel" class="floating-panel clip-panel hidden">
             <div class="floating-panel-header">
-              <strong>Kesit Alma (Clipping)</strong>
-              <button id="btn-clip-close" class="btn-mini">✕</button>
+              <strong>✂ Kesit Düzlemleri <span id="clip-count-badge" class="clip-count-badge">0/6</span></strong>
+              <button id="btn-clip-close" class="btn-mini" title="Paneli gizle (kesitler korunur)">✕</button>
             </div>
             <div class="clip-controls">
-              <div class="clip-axes">
-                <button class="clip-axis-btn active" data-axis="x">X Ekseni</button>
-                <button class="clip-axis-btn" data-axis="y">Y Ekseni</button>
-                <button class="clip-axis-btn" data-axis="z">Z Ekseni</button>
+              <div class="clip-quick-actions">
+                <button id="btn-clip-pick-face" class="btn btn-primary btn-xs" title="Tekla Shift+X: Modelde herhangi bir yüzeye tıklayarak kesit düzlemi oluştur">
+                  ✂ Yüzeyden Ekle (Shift+X)
+                </button>
+                <div class="clip-axis-add-row">
+                  <button class="btn-mini clip-add-axis" data-add-axis="x" title="X ekseninde kesit ekle">+X</button>
+                  <button class="btn-mini clip-add-axis" data-add-axis="y" title="Y ekseninde kesit ekle">+Y</button>
+                  <button class="btn-mini clip-add-axis" data-add-axis="z" title="Z ekseninde kesit ekle">+Z</button>
+                  <button id="btn-clip-box-model" class="btn-mini" title="Tüm model etrafına 6 yüzeyli Kesit Kutusu oluştur">📦 Kutu</button>
+                  <button id="btn-clip-box-selected" class="btn-mini" title="Seçili parça etrafına 6 yüzeyli Kesit Kutusu oluştur">📦 Seçili</button>
+                </div>
               </div>
-              <label class="range-row">
-                <span>Konum</span>
-                <input type="range" id="clip-slider" min="0" max="100" value="50" step="0.5" />
-                <span id="clip-value">50%</span>
-              </label>
+
+              <div id="clip-list" class="clip-list">
+                <div class="empty-hint-sm">
+                  Henüz kesit yok. <strong>"Yüzeyden Ekle"</strong> ile herhangi bir plakaya tıklayın veya <strong>+X / +Y / +Z</strong> seçin. 3B oklardan tutup sürükleyebilirsiniz.
+                </div>
+              </div>
+
               <div class="clip-footer">
                 <label class="checkbox-label">
                   <input type="checkbox" id="clip-enabled" checked />
                   Aktif
                 </label>
                 <label class="checkbox-label">
-                  <input type="checkbox" id="clip-flip" />
-                  Ters Çevir
-                </label>
-                <label class="checkbox-label">
                   <input type="checkbox" id="clip-helper" checked />
-                  Düzlemi Göster
+                  Düzlem &amp; Ok
                 </label>
+                <button id="btn-clip-clear-all" class="btn-mini" disabled>Tümünü Sil</button>
               </div>
             </div>
           </div>

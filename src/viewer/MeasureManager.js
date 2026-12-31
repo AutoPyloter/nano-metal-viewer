@@ -273,8 +273,7 @@ export class MeasureManager {
 
     this.raycaster.setFromCamera(ndc, this.viewer.camera);
     const hits = this.raycaster.intersectObjects(this.viewer.getPickableMeshes(), false);
-    const activeClip = this.viewer.isClippingActive();
-    const hit = hits.find((h) => !activeClip || this.viewer.clipPlane.distanceToPoint(h.point) >= -1e-4);
+    const hit = hits.find((h) => this.viewer.isPointVisibleByClip(h.point));
     if (!hit) return null;
 
     const refPoint = this.draftPoints.length > 0 ? this.draftPoints[this.draftPoints.length - 1] : null;
