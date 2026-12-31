@@ -92,11 +92,11 @@ export class ClipManager {
     const group = new THREE.Group();
     group.name = `__clipHelper_${planeId}`;
 
-    // Yarı saydam kesit düzlemi + çerçeve
+    // Yarı saydam kesit düzlemi + çerçeve (ince ve göz yormayan)
     const quadGeom = new THREE.PlaneGeometry(1, 1);
     const quadMat = new THREE.MeshBasicMaterial({
       color: colorHex,
-      opacity: 0.11,
+      opacity: 0.055,
       transparent: true,
       side: THREE.DoubleSide,
       depthWrite: false,
@@ -109,13 +109,13 @@ export class ClipManager {
     const borderMat = new THREE.LineBasicMaterial({
       color: colorHex,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.55,
     });
     const border = new THREE.LineSegments(borderGeom, borderMat);
     border.name = 'border';
     group.add(border);
 
-    // 3B sürüklenebilir Tekla ok/makas tutamacı (handleGroup)
+    // 3B dinamik ölçekli zarif Tekla ok tutamacı (handleGroup)
     const handleGroup = new THREE.Group();
     handleGroup.name = 'handle';
 
@@ -123,31 +123,31 @@ export class ClipManager {
       color: colorHex,
       depthTest: false,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.9,
     });
 
-    // Orta tutamaç küresi (görünür + kolay yakalama)
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 18), handleMat);
+    // Orta tutamaç noktası
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), handleMat);
     knob.userData.clipHandleId = planeId;
 
-    // Çift yönlü ok gövdesi + uç konileri (Z+ ve Z- yönünde)
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.4, 12), handleMat);
+    // İnce çift yönlü ok gövdesi + uç konileri (Z+ ve Z- yönünde)
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.85, 10), handleMat);
     shaft.rotation.x = Math.PI / 2;
     shaft.userData.clipHandleId = planeId;
 
-    const conePos = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 16), handleMat);
+    const conePos = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.24, 14), handleMat);
     conePos.rotation.x = Math.PI / 2;
-    conePos.position.z = 0.85;
+    conePos.position.z = 0.52;
     conePos.userData.clipHandleId = planeId;
 
-    const coneNeg = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 16), handleMat);
+    const coneNeg = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.24, 14), handleMat);
     coneNeg.rotation.x = -Math.PI / 2;
-    coneNeg.position.z = -0.85;
+    coneNeg.position.z = -0.52;
     coneNeg.userData.clipHandleId = planeId;
 
-    // Dokunmatik ve fare için geniş görünmez yakalama kapsülü
+    // Sadece ok tutamacının kendi etrafını kapsayan dar yakalama alanı (parça seçimini engellemez!)
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const hitZone = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 10), hitMat);
+    const hitZone = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), hitMat);
     hitZone.userData.clipHandleId = planeId;
 
     handleGroup.add(knob, shaft, conePos, coneNeg, hitZone);
@@ -282,9 +282,36 @@ export class ClipManager {
     quad.scale.set(span, span, 1);
     border.scale.set(span, span, 1);
 
-    const handleScale = Math.max(this.getModelSpan() * 0.045, 0.04);
-    handleGroup.scale.setScalar(handleScale);
     group.visible = this.globalEnabled && this.showHelpers && item.enabled;
+    this.updateSingleHandleScale(item);
+  }
+
+  // Kamera mesafesine göre ok tutamacını ekranda her zaman sabit ve zarif boyutta (~30 px) tutar
+  updateSingleHandleScale(item) {
+    if (!item || !item.visual.group.visible) return;
+    const cam = this.viewer.camera;
+    const hPx = Math.max(this.viewer.container.clientHeight || 600, 1);
+    const targetPx = 42; // Okun ekrandaki toplam yüksekliği (~42 px)
+
+    let worldHeightAtPoint;
+    if (cam.isOrthographicCamera) {
+      worldHeightAtPoint = (cam.top - cam.bottom) / Math.max(cam.zoom, 1e-4);
+    } else {
+      const dist = Math.max(cam.position.distanceTo(item.visual.group.position), 0.01);
+      worldHeightAtPoint = 2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    }
+
+    const scale = Math.max((worldHeightAtPoint * targetPx) / hPx, 0.002);
+    item.visual.handleGroup.scale.setScalar(scale);
+  }
+
+  updateHandleScales() {
+    if (!this.globalEnabled || !this.showHelpers || this.planes.length === 0) return;
+    for (const item of this.planes) {
+      if (item.enabled && item.visual.group.visible) {
+        this.updateSingleHandleScale(item);
+      }
+    }
   }
 
   setPlaneOffset(id, offsetMeters) {
@@ -437,7 +464,14 @@ export class ClipManager {
     );
     if (startT === null) return false;
 
-    this.dragState = { item, startOffset: item.offset, startT };
+    this.dragState = {
+      item,
+      startOffset: item.offset,
+      startT,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragged: false,
+    };
     this.viewer.controls.enabled = false;
     this.viewer.renderer.domElement.style.cursor = 'grabbing';
     return true;
@@ -445,7 +479,13 @@ export class ClipManager {
 
   handlePointerMove(event) {
     if (this.dragState) {
-      const { item, startOffset, startT } = this.dragState;
+      const { item, startOffset, startT, startX, startY } = this.dragState;
+      if (!this.dragState.dragged) {
+        if (Math.hypot(event.clientX - startX, event.clientY - startY) < 4) {
+          return true;
+        }
+        this.dragState.dragged = true;
+      }
       const rect = this.viewer.renderer.domElement.getBoundingClientRect();
       const ndc = new THREE.Vector2(
         ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -473,7 +513,7 @@ export class ClipManager {
       if (nextId !== this.hoveredHandleId) {
         this.hoveredHandleId = nextId;
         for (const p of this.planes) {
-          p.visual.handleMat.opacity = p.id === nextId ? 1.0 : 0.85;
+          p.visual.handleMat.opacity = p.id === nextId ? 1.0 : 0.82;
         }
         this.viewer.renderer.domElement.style.cursor = nextId ? 'grab' : '';
       }
@@ -483,10 +523,12 @@ export class ClipManager {
 
   handlePointerUp() {
     if (!this.dragState) return false;
+    const wasDragged = this.dragState.dragged;
     this.dragState = null;
     this.viewer.controls.enabled = true;
     this.viewer.renderer.domElement.style.cursor = this.hoveredHandleId ? 'grab' : '';
-    return true;
+    // Sadece tıklandıysa (sürüklenmediyse) false dön ki alttaki parça seçilebilsin!
+    return wasDragged;
   }
 
   disposeHelper(group) {

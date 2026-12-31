@@ -1122,6 +1122,9 @@ export class ViewerEngine {
       }
     }
     this.controls.update();
+    if (this.clip) {
+      this.clip.updateHandleScales();
+    }
     this.renderer.render(this.scene, this.camera);
     if (this.measure) {
       this.measure.update();
