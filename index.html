@@ -171,6 +171,9 @@
               <div class="spinner"></div>
               <div id="loading-title" class="loading-title">Model yükleniyor...</div>
               <div id="loading-detail" class="loading-detail">Lütfen bekleyin</div>
+              <button id="btn-loading-stop" class="btn btn-secondary hidden" style="margin-top: 12px;">
+                Durdur &amp; Yüklenenleri Göster
+              </button>
             </div>
           </div>
 
@@ -418,6 +421,12 @@
                   <option value="medium" selected>Dengeli (Önerilen)</option>
                   <option value="high">Yüksek Detay</option>
                 </select>
+              </div>
+              <div class="form-group">
+                <label class="checkbox-label" title="25 MB üzeri büyük IFC modellerinde on binlerce cıvata/bağlantı elemanını (IfcMechanicalFastener) hız için otomatik atlar. Görmek isterseniz işaretleyin.">
+                  <input type="checkbox" id="setting-ifc-fasteners" />
+                  Büyük IFC'lerde cıvataları dahil et
+                </label>
               </div>
               <button id="btn-reload-model" class="btn btn-secondary btn-full" disabled>
                 Ayarlarla Yeniden Yükle

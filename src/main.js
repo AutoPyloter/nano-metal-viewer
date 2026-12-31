@@ -1,7 +1,7 @@
 import { ViewerEngine } from './viewer/ViewerEngine.js';
 import { TreeView } from './ui/TreeView.js';
 import { loadCadModel } from './loaders/cadLoader.js';
-import { loadIfcModel } from './loaders/ifcLoader.js';
+import { loadIfcModel, cancelActiveIfcLoad } from './loaders/ifcLoader.js';
 import { SNAP_TYPES, getSnapIconSvg } from './viewer/SnapEngine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +24,7 @@ const els = {
   loadingOverlay: $('loading-overlay'),
   loadingTitle: $('loading-title'),
   loadingDetail: $('loading-detail'),
+  btnLoadingStop: $('btn-loading-stop'),
   leftPanel: $('left-panel'),
   rightPanel: $('right-panel'),
   btnCollapseLeft: $('btn-collapse-left'),
@@ -45,6 +46,7 @@ const els = {
   sumDims: $('sum-dims'),
   settingUpAxis: $('setting-up-axis'),
   settingQuality: $('setting-quality'),
+  settingIfcFasteners: $('setting-ifc-fasteners'),
   btnReloadModel: $('btn-reload-model'),
   statusMessage: $('status-message'),
   toastContainer: $('toast-container'),
@@ -332,10 +334,16 @@ async function loadFromBuffer(arrayBuffer, fileName) {
 
     let modelData;
     if (format === 'ifc') {
+      if (els.btnLoadingStop) {
+        els.btnLoadingStop.disabled = false;
+        els.btnLoadingStop.classList.remove('hidden');
+      }
       modelData = await loadIfcModel(arrayBuffer, fileName, {
+        includeFasteners: Boolean(els.settingIfcFasteners?.checked),
         onProgress: (msg) => setLoading(true, `${fileName} yükleniyor...`, msg),
       });
     } else {
+      if (els.btnLoadingStop) els.btnLoadingStop.classList.add('hidden');
       modelData = await loadCadModel(arrayBuffer, fileName, format, {
         quality,
         onProgress: (msg) => setLoading(true, `${fileName} yükleniyor...`, msg),
@@ -360,15 +368,25 @@ async function loadFromBuffer(arrayBuffer, fileName) {
     els.sumDims.textContent = formatDimsTriple(size);
 
     setStatus(
-      `Yüklendi: ${fileName} (${modelData.stats.format}) — ${modelData.stats.meshCount} parça, ${modelData.stats.triangleCount.toLocaleString('tr-TR')} üçgen (${elapsedSec} sn)`
+      `Yüklendi: ${fileName} (${modelData.stats.format}) — ${modelData.stats.meshCount.toLocaleString('tr-TR')} parça, ${modelData.stats.triangleCount.toLocaleString('tr-TR')} üçgen (${elapsedSec} sn)`
     );
-    showToast(`${fileName} başarıyla yüklendi (${elapsedSec} sn).`, 'success');
+    const notes = [];
+    if (modelData.stats.wasCancelled) notes.push('kısmi yükleme');
+    if (modelData.stats.skippedFasteners > 0) {
+      notes.push(`${modelData.stats.skippedFasteners.toLocaleString('tr-TR')} cıvata hız için atlandı`);
+    }
+    const suffix = notes.length > 0 ? ` — ${notes.join(', ')}` : '';
+    showToast(`${fileName} yüklendi (${elapsedSec} sn${suffix}).`, 'success');
   } catch (err) {
     console.error('Model yükleme hatası:', err);
     const msg = err instanceof Error ? err.message : String(err);
     setStatus(`Hata: ${msg}`);
     showToast(`Dosya açılamadı: ${msg}`, 'error');
   } finally {
+    if (els.btnLoadingStop) {
+      els.btnLoadingStop.classList.add('hidden');
+      els.btnLoadingStop.disabled = false;
+    }
     setLoading(false);
   }
 }
@@ -392,6 +410,15 @@ async function openSampleUrl(url) {
     setLoading(false);
     showToast(err instanceof Error ? err.message : String(err), 'error');
   }
+}
+
+// IFC kısmi yükleme durdurma butonu
+if (els.btnLoadingStop) {
+  els.btnLoadingStop.addEventListener('click', () => {
+    els.btnLoadingStop.disabled = true;
+    els.loadingDetail.textContent = 'Durduruluyor, yüklenen parçalar sahneye alınıyor...';
+    cancelActiveIfcLoad();
+  });
 }
 
 // Dosya seçme & örnekler
