@@ -2,6 +2,7 @@ import { ViewerEngine } from './viewer/ViewerEngine.js';
 import { TreeView } from './ui/TreeView.js';
 import { loadCadModel } from './loaders/cadLoader.js';
 import { loadIfcModel, cancelActiveIfcLoad } from './loaders/ifcLoader.js';
+import { loadSkpModel } from './loaders/skpLoader.js';
 import { SNAP_TYPES, getSnapIconSvg } from './viewer/SnapEngine.js';
 
 const $ = (id) => document.getElementById(id);
@@ -151,6 +152,7 @@ function setStatus(text) {
 function detectFormat(fileName) {
   const ext = (fileName.split('.').pop() || '').toLowerCase();
   if (ext === 'ifc') return 'ifc';
+  if (ext === 'skp') return 'skp';
   if (ext === 'step' || ext === 'stp') return 'step';
   if (ext === 'iges' || ext === 'igs') return 'iges';
   if (ext === 'brep' || ext === 'brp') return 'brep';
@@ -319,7 +321,7 @@ async function handleSelectionChanged(partId) {
 async function loadFromBuffer(arrayBuffer, fileName) {
   const format = detectFormat(fileName);
   if (!format) {
-    showToast('Desteklenmeyen dosya uzantısı! Lütfen .ifc, .step, .stp, .iges veya .igs seçin.', 'error');
+    showToast('Desteklenmeyen dosya uzantısı! Lütfen .ifc, .skp, .step, .stp, .iges veya .igs seçin.', 'error');
     return;
   }
 
@@ -340,6 +342,11 @@ async function loadFromBuffer(arrayBuffer, fileName) {
       }
       modelData = await loadIfcModel(arrayBuffer, fileName, {
         includeFasteners: Boolean(els.settingIfcFasteners?.checked),
+        onProgress: (msg) => setLoading(true, `${fileName} yükleniyor...`, msg),
+      });
+    } else if (format === 'skp') {
+      if (els.btnLoadingStop) els.btnLoadingStop.classList.add('hidden');
+      modelData = await loadSkpModel(arrayBuffer, fileName, {
         onProgress: (msg) => setLoading(true, `${fileName} yükleniyor...`, msg),
       });
     } else {

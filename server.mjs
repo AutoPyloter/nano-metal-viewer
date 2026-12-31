@@ -26,9 +26,10 @@ const MIME_TYPES = {
   '.iges': 'text/plain; charset=utf-8',
   '.igs': 'text/plain; charset=utf-8',
   '.brep': 'text/plain; charset=utf-8',
+  '.skp': 'application/octet-stream',
 };
 
-const ALLOWED_CAD_EXTS = new Set(['.ifc', '.step', '.stp', '.iges', '.igs', '.brep']);
+const ALLOWED_CAD_EXTS = new Set(['.ifc', '.step', '.stp', '.iges', '.igs', '.brep', '.skp']);
 const registeredFiles = new Map(); // token -> { filePath, fileName, createdAt }
 
 if (!fs.existsSync(path.join(distDir, 'index.html'))) {

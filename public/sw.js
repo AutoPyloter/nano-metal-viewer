@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'nano-metal-viewer-v3';
+const CACHE_VERSION = 'nano-metal-viewer-v4';
 const APP_SHELL = [
   './',
   './index.html',

@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Nano Metal" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <title>Nano Metal Viewer — IFC / STEP / IGES</title>
+    <title>Nano Metal Viewer — IFC / STEP / IGES / SKP</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./nano-metal-logo.png" />
     <link rel="apple-touch-icon" href="./nano-metal-logo.png" />
@@ -29,6 +29,7 @@
               <span class="badge badge-ifc">IFC</span>
               <span class="badge badge-step">STEP</span>
               <span class="badge badge-iges">IGES</span>
+              <span class="badge badge-skp">SKP</span>
             </span>
           </div>
         </div>
@@ -37,10 +38,10 @@
           <input
             type="file"
             id="file-input"
-            accept=".ifc,.step,.stp,.iges,.igs,.brep"
+            accept=".ifc,.step,.stp,.iges,.igs,.brep,.skp"
             hidden
           />
-          <button id="btn-open-file" class="btn btn-primary" title="Bilgisayardan IFC, STEP veya IGES dosyası seç">
+          <button id="btn-open-file" class="btn btn-primary" title="Bilgisayardan IFC, STEP, IGES veya SketchUp (.skp) dosyası seç">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
             </svg>
@@ -128,7 +129,7 @@
               <div class="welcome-icon">
                 <img src="./nano-metal-logo.png" alt="Nano Metal Logo" class="welcome-logo" />
               </div>
-              <h1>IFC, STEP veya IGES Dosyanızı Bırakın</h1>
+              <h1>IFC, STEP, IGES veya SketchUp (.skp) Dosyanızı Bırakın</h1>
               <p>
                 Dosyalar tarayıcınızda tamamen yerel olarak işlenir, hiçbir sunucuya gönderilmez.
                 Türkçe klasör/dosya adları, ölçekleme ve kamera hizalama otomatik çözülür.
@@ -161,7 +162,7 @@
           <div id="drop-overlay" class="drop-overlay hidden">
             <div class="drop-box">
               <strong>Dosyayı Buraya Bırakın</strong>
-              <span>Desteklenen formatlar: .ifc, .step, .stp, .iges, .igs, .brep</span>
+              <span>Desteklenen formatlar: .ifc, .step, .stp, .iges, .igs, .brep, .skp</span>
             </div>
           </div>
 

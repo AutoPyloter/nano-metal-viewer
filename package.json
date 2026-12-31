@@ -16,6 +16,7 @@
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
     "occt-import-js": "^0.0.23",
+    "openskp": "^1.11.0",
     "three": "^0.175.0",
     "web-ifc": "^0.0.68"
   },

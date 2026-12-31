@@ -149,9 +149,16 @@ body,
   border: 1px solid rgba(245, 158, 11, 0.35);
 }
 
+.badge-skp {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
 html[data-theme='light'] .badge-ifc { color: #1d4ed8; }
 html[data-theme='light'] .badge-step { color: #047857; }
 html[data-theme='light'] .badge-iges { color: #b45309; }
+html[data-theme='light'] .badge-skp { color: #b91c1c; }
 
 .topbar-actions {
   display: flex;
