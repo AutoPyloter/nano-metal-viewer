@@ -11,8 +11,16 @@ export class ViewerEngine {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x151a23);
 
-    this.camera = new THREE.PerspectiveCamera(45, 1, 0.01, 10000);
-    this.camera.position.set(6, 5, 6);
+    this.perspCamera = new THREE.PerspectiveCamera(45, 1, 0.01, 10000);
+    this.perspCamera.position.set(6, 5, 6);
+    this.orthoCamera = new THREE.OrthographicCamera(-5, 5, 5, -5, -1000, 1000);
+    this.orthoCamera.position.set(6, 5, 6);
+    this.camera = this.perspCamera;
+    this.isOrtho = false;
+    this.lastStandardView = null;
+
+    // Tekla tarzı gezinme aracı: null | 'viewOnPlane' | 'setPivot'
+    this.navTool = null;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -83,6 +91,16 @@ export class ViewerEngine {
     this.clipHelperMesh.visible = false;
     this.scene.add(this.clipHelperMesh);
 
+    // Yüzeye Dik Bak (View on Plane) & Dönme Noktası (Set Pivot) 3B göstergeleri
+    this.planePreviewGroup = this.createPlanePreviewHelper();
+    this.planePreviewGroup.visible = false;
+    this.scene.add(this.planePreviewGroup);
+
+    this.pivotMarker = this.createPivotMarker();
+    this.pivotMarker.visible = false;
+    this.pivotMarkerTimer = null;
+    this.scene.add(this.pivotMarker);
+
     // Gelişmiş 3B ölçüm yöneticisi
     const labelsLayer = callbacks.measureLabelsContainer || this.container;
     this.measure = new MeasureManager(this, labelsLayer, {
@@ -137,6 +155,234 @@ export class ViewerEngine {
     const borderMat = new THREE.LineBasicMaterial({ color: 0x60a5fa });
     mesh.add(new THREE.LineSegments(borderGeom, borderMat));
     return mesh;
+  }
+
+  createPlanePreviewHelper() {
+    const group = new THREE.Group();
+    group.name = '__planePreview';
+
+    const discGeom = new THREE.CircleGeometry(1, 32);
+    const discMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      opacity: 0.28,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const disc = new THREE.Mesh(discGeom, discMat);
+    group.add(disc);
+
+    const ringGeom = new THREE.RingGeometry(0.92, 1.0, 32);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+    });
+    group.add(new THREE.Mesh(ringGeom, ringMat));
+
+    // Normal oku (Z+ yönünde)
+    const shaftGeom = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, 1.6),
+    ]);
+    const shaftMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false });
+    group.add(new THREE.Line(shaftGeom, shaftMat));
+
+    const tipGeom = new THREE.ConeGeometry(0.18, 0.45, 16);
+    tipGeom.rotateX(Math.PI / 2);
+    tipGeom.translate(0, 0, 1.75);
+    const tipMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false });
+    group.add(new THREE.Mesh(tipGeom, tipMat));
+
+    group.renderOrder = 999;
+    return group;
+  }
+
+  createPivotMarker() {
+    const group = new THREE.Group();
+    group.name = '__pivotMarker';
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      depthTest: false,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), mat);
+    group.add(sphere);
+
+    const ringGeom = new THREE.RingGeometry(0.55, 0.7, 28);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      side: THREE.DoubleSide,
+      depthTest: false,
+    });
+    const r1 = new THREE.Mesh(ringGeom, ringMat);
+    const r2 = new THREE.Mesh(ringGeom, ringMat);
+    r2.rotation.x = Math.PI / 2;
+    const r3 = new THREE.Mesh(ringGeom, ringMat);
+    r3.rotation.y = Math.PI / 2;
+    group.add(r1, r2, r3);
+    group.renderOrder = 999;
+    return group;
+  }
+
+  setNavTool(tool) {
+    const next = this.navTool === tool ? null : tool;
+    this.navTool = next;
+    if (!next) {
+      this.planePreviewGroup.visible = false;
+    }
+    this.renderer.domElement.style.cursor = next ? 'crosshair' : '';
+    if (this.callbacks.onNavToolChange) {
+      this.callbacks.onNavToolChange(next);
+    }
+  }
+
+  raycastModelAt(clientX, clientY) {
+    if (!this.currentModel) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.getPickableMeshes(), false);
+    const activeClip = this.isClippingActive();
+    return hits.find((h) => !activeClip || this.clipPlane.distanceToPoint(h.point) >= -1e-4) || null;
+  }
+
+  computeWorldFaceNormal(hit) {
+    if (!hit || !hit.face) return new THREE.Vector3(0, 1, 0);
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
+    const n = hit.face.normal.clone().applyMatrix3(normalMatrix).normalize();
+    // Çift yüzlü yüzeylerde her zaman kullanıcının baktığı tarafa çevir
+    const toCam = this.camera.position.clone().sub(hit.point);
+    if (toCam.lengthSq() > 1e-8 && n.dot(toCam) < 0) {
+      n.negate();
+    }
+    return n;
+  }
+
+  updatePlanePreview(event) {
+    if (this.navTool !== 'viewOnPlane' || !this.currentModel) {
+      this.planePreviewGroup.visible = false;
+      return;
+    }
+    const hit = this.raycastModelAt(event.clientX, event.clientY);
+    if (!hit || !hit.face) {
+      this.planePreviewGroup.visible = false;
+      return;
+    }
+    const normal = this.computeWorldFaceNormal(hit);
+    const dist = this.camera.position.distanceTo(hit.point);
+    const scale = Math.max(dist * 0.045, this.modelRadius * 0.015, 0.02);
+
+    this.planePreviewGroup.position.copy(hit.point);
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+    this.planePreviewGroup.quaternion.copy(quat);
+    this.planePreviewGroup.scale.setScalar(scale);
+    this.planePreviewGroup.visible = true;
+  }
+
+  alignCameraToFace(hit) {
+    if (!hit || !hit.face) return false;
+    const normal = this.computeWorldFaceNormal(hit);
+
+    // Tam dikey (Y eksenine paralel) yüzeylerde OrbitControls gimbal kilidini önle
+    const viewDir = normal.clone();
+    if (Math.abs(viewDir.y) > 0.996) {
+      const horiz = this.camera.position.clone().sub(this.controls.target);
+      horiz.y = 0;
+      if (horiz.lengthSq() < 1e-6) horiz.set(0, 0, 1);
+      horiz.normalize();
+      viewDir.addScaledVector(horiz, 0.002).normalize();
+    }
+
+    const currentDist = this.camera.position.distanceTo(this.controls.target);
+    const safeDist = THREE.MathUtils.clamp(
+      currentDist,
+      Math.max(this.modelRadius * 0.08, 0.05),
+      Math.max(this.modelRadius * 6, 50)
+    );
+
+    const nextPos = hit.point.clone().addScaledVector(viewDir, safeDist);
+    this.animateCameraTo(nextPos, hit.point, 320);
+    this.showPivotPulse(hit.point);
+    return true;
+  }
+
+  showPivotPulse(point) {
+    const dist = this.camera.position.distanceTo(point);
+    const scale = Math.max(dist * 0.022, this.modelRadius * 0.008, 0.01);
+    this.pivotMarker.position.copy(point);
+    this.pivotMarker.scale.setScalar(scale);
+    this.pivotMarker.visible = true;
+    if (this.pivotMarkerTimer) clearTimeout(this.pivotMarkerTimer);
+    this.pivotMarkerTimer = setTimeout(() => {
+      this.pivotMarker.visible = false;
+      this.pivotMarkerTimer = null;
+    }, 1100);
+  }
+
+  flipView180() {
+    if (!this.currentModel) return;
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    if (offset.lengthSq() < 1e-8) return;
+    offset.negate();
+    const nextPos = this.controls.target.clone().add(offset);
+    this.animateCameraTo(nextPos, this.controls.target, 300);
+  }
+
+  setProjection(isOrtho) {
+    const wantOrtho = Boolean(isOrtho);
+    if (wantOrtho === this.isOrtho) return this.isOrtho;
+
+    const w = this.container.clientWidth || 1;
+    const h = this.container.clientHeight || 1;
+    const aspect = w / h;
+    const target = this.controls.target.clone();
+
+    if (wantOrtho) {
+      const dist = Math.max(this.perspCamera.position.distanceTo(target), 0.001);
+      const halfH = dist * Math.tan(THREE.MathUtils.degToRad(this.perspCamera.fov / 2));
+      this.orthoCamera.left = -halfH * aspect;
+      this.orthoCamera.right = halfH * aspect;
+      this.orthoCamera.top = halfH;
+      this.orthoCamera.bottom = -halfH;
+      this.orthoCamera.near = -Math.max(this.modelRadius * 60, 1000);
+      this.orthoCamera.far = Math.max(this.modelRadius * 120, 2000);
+      this.orthoCamera.zoom = 1;
+      this.orthoCamera.position.copy(this.perspCamera.position);
+      this.orthoCamera.quaternion.copy(this.perspCamera.quaternion);
+      this.orthoCamera.updateProjectionMatrix();
+
+      this.camera = this.orthoCamera;
+      this.controls.object = this.orthoCamera;
+      this.isOrtho = true;
+    } else {
+      const effHalfH = (this.orthoCamera.top - this.orthoCamera.bottom) / (2 * Math.max(this.orthoCamera.zoom, 1e-4));
+      const newDist = effHalfH / Math.tan(THREE.MathUtils.degToRad(this.perspCamera.fov / 2));
+      const dir = this.orthoCamera.position.clone().sub(target);
+      if (dir.lengthSq() < 1e-8) dir.set(1, 0.78, 1);
+      dir.normalize();
+
+      this.perspCamera.aspect = aspect;
+      this.perspCamera.position.copy(target).addScaledVector(dir, newDist);
+      this.perspCamera.updateProjectionMatrix();
+
+      this.camera = this.perspCamera;
+      this.controls.object = this.perspCamera;
+      this.isOrtho = false;
+    }
+
+    this.controls.update();
+    return this.isOrtho;
+  }
+
+  toggleProjection() {
+    return this.setProjection(!this.isOrtho);
   }
 
   rebuildHelpers(extent) {
@@ -236,6 +482,8 @@ export class ViewerEngine {
       }
       if (this.measure && this.measure.active) {
         this.measure.handlePointerMove(e);
+      } else if (this.navTool === 'viewOnPlane') {
+        this.updatePlanePreview(e);
       }
     });
 
@@ -313,6 +561,28 @@ export class ViewerEngine {
 
     if (this.measure && this.measure.active) {
       this.measure.handleClick(event);
+      return;
+    }
+
+    if (this.navTool === 'viewOnPlane') {
+      const hit = this.raycastModelAt(event.clientX, event.clientY);
+      if (hit && hit.face) {
+        this.alignCameraToFace(hit);
+        this.setNavTool(null);
+      }
+      return;
+    }
+
+    if (this.navTool === 'setPivot') {
+      const hit = this.raycastModelAt(event.clientX, event.clientY);
+      if (hit) {
+        // Kamerayı sıçratmadan sadece döndürme eksenini (target) bu noktaya al
+        const offset = this.camera.position.clone().sub(this.controls.target);
+        const nextPos = hit.point.clone().add(offset);
+        this.animateCameraTo(nextPos, hit.point, 220);
+        this.showPivotPulse(hit.point);
+        this.setNavTool(null);
+      }
       return;
     }
 
@@ -451,16 +721,31 @@ export class ViewerEngine {
     const radius = Math.max(sphere.radius, 0.001);
     const center = sphere.center;
 
-    const fovRad = THREE.MathUtils.degToRad(this.camera.fov);
+    const fovRad = THREE.MathUtils.degToRad(this.perspCamera.fov);
     const dist = (radius / Math.sin(fovRad / 2)) * 1.25;
 
     const dir = new THREE.Vector3(1, 0.78, 1).normalize();
     this.camera.position.copy(center).addScaledVector(dir, dist);
     this.controls.target.copy(center);
 
-    this.camera.near = Math.max(radius / 5000, 1e-4);
-    this.camera.far = Math.max(radius * 120, 1000);
-    this.camera.updateProjectionMatrix();
+    this.perspCamera.near = Math.max(radius / 5000, 1e-4);
+    this.perspCamera.far = Math.max(radius * 120, 1000);
+    this.perspCamera.updateProjectionMatrix();
+
+    if (this.isOrtho) {
+      const w = this.container.clientWidth || 1;
+      const h = this.container.clientHeight || 1;
+      const aspect = w / h;
+      const halfH = radius * 1.3;
+      this.orthoCamera.left = -halfH * aspect;
+      this.orthoCamera.right = halfH * aspect;
+      this.orthoCamera.top = halfH;
+      this.orthoCamera.bottom = -halfH;
+      this.orthoCamera.near = -Math.max(radius * 60, 1000);
+      this.orthoCamera.far = Math.max(radius * 120, 2000);
+      this.orthoCamera.zoom = 1;
+      this.orthoCamera.updateProjectionMatrix();
+    }
 
     this.controls.maxDistance = radius * 30;
     this.controls.minDistance = radius * 0.02;
@@ -476,19 +761,30 @@ export class ViewerEngine {
     box.getBoundingSphere(sphere);
     const radius = Math.max(sphere.radius, 0.001);
     const center = sphere.center;
-    const fovRad = THREE.MathUtils.degToRad(this.camera.fov);
+    const fovRad = THREE.MathUtils.degToRad(this.perspCamera.fov);
     const dist = (radius / Math.sin(fovRad / 2)) * 1.25;
+
+    // Aynı standart bakışa ikinci kez tıklanırsa ters yöne (Arka/Alt/Sol) çevir
+    const flipMap = { front: 'back', top: 'bottom', right: 'left' };
+    let effective = view;
+    if (this.lastStandardView === view && flipMap[view]) {
+      effective = flipMap[view];
+    }
+    this.lastStandardView = effective;
 
     const dirs = {
       iso: new THREE.Vector3(1, 0.78, 1),
       front: new THREE.Vector3(0, 0.001, 1),
+      back: new THREE.Vector3(0, 0.001, -1),
       top: new THREE.Vector3(0, 1, 0.001),
+      bottom: new THREE.Vector3(0, -1, 0.001),
       right: new THREE.Vector3(1, 0.001, 0),
+      left: new THREE.Vector3(-1, 0.001, 0),
     };
-    const dir = (dirs[view] || dirs.iso).clone().normalize();
-    this.camera.position.copy(center).addScaledVector(dir, dist);
-    this.controls.target.copy(center);
-    this.controls.update();
+    const dir = (dirs[effective] || dirs.iso).clone().normalize();
+    const nextPos = center.clone().addScaledVector(dir, dist);
+    this.animateCameraTo(nextPos, center, 280);
+    return effective;
   }
 
   ensureEdgesBuilt() {
@@ -647,7 +943,7 @@ export class ViewerEngine {
     const sphere = new THREE.Sphere();
     box.getBoundingSphere(sphere);
     const radius = Math.max(sphere.radius, 0.004);
-    const fovRad = THREE.MathUtils.degToRad(this.camera.fov);
+    const fovRad = THREE.MathUtils.degToRad(this.perspCamera.fov);
     const dist = (radius / Math.sin(fovRad / 2)) * 1.55;
     const dir = this.camera.position.clone().sub(this.controls.target);
     if (dir.lengthSq() < 1e-6) {
@@ -656,8 +952,20 @@ export class ViewerEngine {
     dir.normalize();
 
     // Küçük parçaya yaklaşınca kırpılma olmasın diye near/minDistance güncelle
-    this.camera.near = Math.min(this.camera.near, Math.max(radius / 1000, 1e-4));
-    this.camera.updateProjectionMatrix();
+    this.perspCamera.near = Math.min(this.perspCamera.near, Math.max(radius / 1000, 1e-4));
+    this.perspCamera.updateProjectionMatrix();
+    if (this.isOrtho) {
+      const w = this.container.clientWidth || 1;
+      const h = this.container.clientHeight || 1;
+      const aspect = w / h;
+      const halfH = radius * 1.45;
+      this.orthoCamera.left = -halfH * aspect;
+      this.orthoCamera.right = halfH * aspect;
+      this.orthoCamera.top = halfH;
+      this.orthoCamera.bottom = -halfH;
+      this.orthoCamera.zoom = 1;
+      this.orthoCamera.updateProjectionMatrix();
+    }
     this.controls.minDistance = Math.min(this.controls.minDistance, Math.max(radius * 0.02, 1e-4));
 
     const nextPos = sphere.center.clone().addScaledVector(dir, dist);
@@ -819,8 +1127,17 @@ export class ViewerEngine {
   resize() {
     const w = this.container.clientWidth || 1;
     const h = this.container.clientHeight || 1;
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    const aspect = w / h;
+    this.perspCamera.aspect = aspect;
+    this.perspCamera.updateProjectionMatrix();
+
+    const halfH = (this.orthoCamera.top - this.orthoCamera.bottom) / 2 || 5;
+    this.orthoCamera.left = -halfH * aspect;
+    this.orthoCamera.right = halfH * aspect;
+    this.orthoCamera.top = halfH;
+    this.orthoCamera.bottom = -halfH;
+    this.orthoCamera.updateProjectionMatrix();
+
     this.renderer.setSize(w, h, false);
   }
 

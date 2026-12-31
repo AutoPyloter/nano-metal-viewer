@@ -54,6 +54,10 @@ const els = {
   // Araç çubuğu
   btnFit: $('btn-fit'),
   btnCenterSelected: $('btn-center-selected'),
+  btnViewPlane: $('btn-view-plane'),
+  btnSetPivot: $('btn-set-pivot'),
+  btnToggleOrtho: $('btn-toggle-ortho'),
+  btnFlipView: $('btn-flip-view'),
   btnAutoRotate: $('btn-autorotate-toggle'),
   btnViewIso: $('btn-view-iso'),
   btnViewFront: $('btn-view-front'),
@@ -163,7 +167,18 @@ const viewer = new ViewerEngine(els.viewport, {
   measureLabelsContainer: els.measureLabels,
   onSelect: (partId) => handleSelectionChanged(partId),
   onMeasureChange: (state) => renderMeasureUI(state),
+  onNavToolChange: (tool) => syncNavToolUI(tool),
 });
+
+function syncNavToolUI(tool) {
+  if (els.btnViewPlane) els.btnViewPlane.classList.toggle('active', tool === 'viewOnPlane');
+  if (els.btnSetPivot) els.btnSetPivot.classList.toggle('active', tool === 'setPivot');
+  if (tool === 'viewOnPlane') {
+    setStatus('Yüze Dik Bak (View on Plane): Hizalamak istediğiniz yüzeye tıklayın (İptal: Esc)');
+  } else if (tool === 'setPivot') {
+    setStatus('Dönme Noktası (Set View Point): Döndürme ekseni yapmak istediğiniz noktaya tıklayın (İptal: Esc)');
+  }
+}
 
 function renderMeasureUI(state) {
   const modeHints = {
@@ -594,6 +609,31 @@ els.btnIsolateSelected.addEventListener('click', () => {
   treeView.syncVisibility((id) => viewer.isPartVisible(id));
 });
 
+// Tekla tarzı gezinme araçları: Yüze Dik Bak, Dönme Noktası, Ortogonal, 180°
+function activateNavTool(tool) {
+  if (!currentModelData) {
+    showToast('Önce bir 3B model yükleyin.', 'info');
+    return;
+  }
+  if (viewer.measure.active) {
+    viewer.setMeasureMode(false);
+    els.btnMeasureToggle.classList.remove('active');
+    els.measurePanel.classList.add('hidden');
+  }
+  viewer.setNavTool(tool);
+}
+
+function toggleOrthoProjection() {
+  const isOrtho = viewer.toggleProjection();
+  if (els.btnToggleOrtho) els.btnToggleOrtho.classList.toggle('active', isOrtho);
+  setStatus(isOrtho ? 'Görünüm: Ortogonal (Paralel Projeksiyon)' : 'Görünüm: Perspektif Projeksiyon');
+}
+
+if (els.btnViewPlane) els.btnViewPlane.addEventListener('click', () => activateNavTool('viewOnPlane'));
+if (els.btnSetPivot) els.btnSetPivot.addEventListener('click', () => activateNavTool('setPivot'));
+if (els.btnToggleOrtho) els.btnToggleOrtho.addEventListener('click', toggleOrthoProjection);
+if (els.btnFlipView) els.btnFlipView.addEventListener('click', () => viewer.flipView180());
+
 // Otomatik Döndürme (Auto Rotate)
 function toggleAutoRotate(forceState) {
   const next =
@@ -767,18 +807,32 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.key === 'f' || e.key === 'F') {
     viewer.fitToObject();
+  } else if (e.key === 'n' || e.key === 'N') {
+    if (e.shiftKey) {
+      viewer.flipView180();
+    } else {
+      activateNavTool('viewOnPlane');
+    }
+  } else if (e.key === 'v' || e.key === 'V') {
+    activateNavTool('setPivot');
+  } else if (e.key === 'o' || e.key === 'O') {
+    toggleOrthoProjection();
   } else if (e.key === 'c' || e.key === 'C') {
     centerSelectedPart();
   } else if (e.key === 'r' || e.key === 'R') {
     toggleAutoRotate();
   } else if (e.key === 'm' || e.key === 'M') {
+    if (viewer.navTool) viewer.setNavTool(null);
     toggleMeasure();
   } else if ((e.key === 's' || e.key === 'S') && viewer.measure.active) {
     viewer.measure.setSnapEnabled(!viewer.measure.snapEngine.enabled);
   } else if (e.key === 'Enter' && viewer.measure.active && viewer.measure.mode === 'area') {
     viewer.measure.finishDraftPolygon();
   } else if (e.key === 'Escape') {
-    if (viewer.measure.active) {
+    if (viewer.navTool) {
+      viewer.setNavTool(null);
+      setStatus('Gezinme aracı iptal edildi.');
+    } else if (viewer.measure.active) {
       if (viewer.measure.draftPoints.length > 0) {
         viewer.measure.cancelDraft();
       } else {

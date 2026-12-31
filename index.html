@@ -352,11 +352,15 @@
             <div class="toolbar-group">
               <button id="btn-fit" class="tool-btn" title="Tüm Modele Sığdır (F)">Sığdır</button>
               <button id="btn-center-selected" class="tool-btn" disabled title="Seçili Parçayı Merkeze Al ve Döndürme Ekseni Yap (C)">◎ Merkeze Al</button>
+              <button id="btn-view-plane" class="tool-btn" title="Tekla View on Plane: Tıklanan yüzeye tam dik bak (N)">📐 Yüze Dik</button>
+              <button id="btn-set-pivot" class="tool-btn" title="Tekla Set View Point: Tıklanan noktayı döndürme merkezi yap (V)">⊕ Dönme Noktası</button>
+              <button id="btn-toggle-ortho" class="tool-btn" title="Perspektif / Ortogonal (Paralel) Görünüm Değiştir (O)">⬡ Orto</button>
+              <button id="btn-flip-view" class="tool-btn" title="Kamerayı 180° karşı tarafa çevir (Shift+N)">⇄ 180°</button>
               <button id="btn-autorotate-toggle" class="tool-btn" title="Otomatik Döndürmeyi Aç/Kapat (R)">↻ Oto Döndür</button>
               <button id="btn-view-iso" class="tool-btn" title="İzometrik Görünüm">İzo</button>
-              <button id="btn-view-front" class="tool-btn" title="Ön Görünüm">Ön</button>
-              <button id="btn-view-top" class="tool-btn" title="Üst Görünüm">Üst</button>
-              <button id="btn-view-right" class="tool-btn" title="Sağ Görünüm">Sağ</button>
+              <button id="btn-view-front" class="tool-btn" title="Ön / Arka Görünüm (Tekrar tıkla: Arka)">Ön</button>
+              <button id="btn-view-top" class="tool-btn" title="Üst / Alt Görünüm (Tekrar tıkla: Alt)">Üst</button>
+              <button id="btn-view-right" class="tool-btn" title="Sağ / Sol Görünüm (Tekrar tıkla: Sol)">Sağ</button>
             </div>
             <div class="toolbar-sep"></div>
             <div class="toolbar-group">
@@ -441,8 +445,9 @@
       <footer class="statusbar">
         <div id="status-message" class="status-left">Hazır — Dosya açmak için "Dosya Aç" butonuna tıklayın veya sürükleyip bırakın.</div>
         <div class="status-right">
-          <span>Çift Tık / C: Merkeze Al</span>
-          <span>R: Oto Döndür</span>
+          <span>N: Yüze Dik</span>
+          <span>V: Dönme Noktası</span>
+          <span>O: Orto</span>
           <span>M: Ölçü Al</span>
           <span>F: Sığdır</span>
           <span class="status-sep">|</span>
