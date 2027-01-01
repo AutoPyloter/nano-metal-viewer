@@ -1,7 +1,7 @@
 {
   "name": "Nano Metal Viewer — 3B CAD & BIM",
   "short_name": "Nano Metal",
-  "description": "Çevrimdışı IFC, STEP ve IGES 3B görüntüleyici, CAD OSNAP ölçüm aracı ve GLB dönüştürücü.",
+  "description": "Çevrimdışı IFC, SketchUp (.skp), STEP ve IGES 3B görüntüleyici, CAD OSNAP ölçüm aracı ve GLB dönüştürücü.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -10,6 +10,20 @@
   "theme_color": "#171c26",
   "lang": "tr",
   "categories": ["productivity", "utilities"],
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/x-step": [".ifc", ".step", ".stp"],
+        "application/vnd.sketchup.skp": [".skp"],
+        "model/iges": [".iges", ".igs"],
+        "application/octet-stream": [".ifc", ".skp", ".step", ".stp", ".iges", ".igs", ".brep"]
+      }
+    }
+  ],
   "icons": [
     {
       "src": "./nano-metal-logo.png",

@@ -987,6 +987,23 @@ async function checkInitialOpenedFile() {
 
 checkInitialOpenedFile();
 
+// Windows / Masaüstü PWA (Chrome & Edge): "Birlikte Aç" / Dosyaya Çift Tık (File Handling API)
+if ('launchQueue' in window) {
+  window.launchQueue.setConsumer(async (launchParams) => {
+    if (!launchParams?.files || launchParams.files.length === 0) return;
+    try {
+      const fileHandle = launchParams.files[0];
+      const file = await fileHandle.getFile();
+      if (file) {
+        await openFileObject(file);
+      }
+    } catch (err) {
+      setLoading(false);
+      showToast(`Birlikte Aç dosyası okunamadı: ${err instanceof Error ? err.message : err}`, 'error');
+    }
+  });
+}
+
 // Android APK: WhatsApp / Dosyalar "Birlikte Aç" & "Paylaş" ile gelen dosyayı doğrudan aç
 let nativeFileLoading = false;
 async function checkNativeIncomingFile() {
